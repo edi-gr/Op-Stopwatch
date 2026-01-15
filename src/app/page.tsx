@@ -1,65 +1,145 @@
-import Image from "next/image";
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useAuth } from '@/lib/hooks/useAuth';
+import { useTheme } from '@/lib/hooks/useTheme';
+import { saveSession } from '@/lib/storage';
+import Stopwatch from './components/Stopwatch';
+import History from './components/History';
+import AuthButton from './components/AuthButton';
+import ThemeSwitcher from './components/ThemeSwitcher';
+
+type Tab = 'stopwatch' | 'history';
 
 export default function Home() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+  const { user, loading: authLoading, signInWithGoogle, signOut } = useAuth();
+  const { theme, themeName, cycleTheme, loading: themeLoading } = useTheme(user?.uid ?? null);
+  const [activeTab, setActiveTab] = useState<Tab>('stopwatch');
+  const [historyRefresh, setHistoryRefresh] = useState(0);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Don't trigger shortcuts when typing in input
+      if (e.target instanceof HTMLInputElement) return;
+
+      if (e.key === '1') setActiveTab('stopwatch');
+      if (e.key === '2') setActiveTab('history');
+      if (e.key === 't' || e.key === 'T') cycleTheme();
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [cycleTheme]);
+
+  const handleSaveSession = useCallback(async (title: string, duration: number) => {
+    if (!user) {
+      console.log('Session not saved: user not logged in');
+      return;
+    }
+    
+    await saveSession(user.uid, title, duration);
+    setHistoryRefresh((prev) => prev + 1);
+  }, [user]);
+
+  // Show loading state
+  if (authLoading || themeLoading) {
+    return (
+      <div 
+        className="min-h-screen flex items-center justify-center"
+        style={{ background: theme.colors.backgroundGradient }}
+      >
+        <div 
+          className="w-12 h-12 rounded-full border-3 border-t-transparent animate-spin"
+          style={{ borderColor: theme.colors.primary, borderTopColor: 'transparent' }}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+      </div>
+    );
+  }
+
+  return (
+    <main 
+      className="min-h-screen flex flex-col transition-all duration-500"
+      style={{ 
+        background: theme.colors.backgroundGradient,
+      }}
+    >
+      {/* Header */}
+      <header 
+        className="flex items-center justify-between p-4 md:p-6"
+        style={{ borderBottom: `1px solid ${theme.colors.border}` }}
+      >
+        {/* Theme switcher */}
+        <ThemeSwitcher 
+          currentTheme={themeName} 
+          onCycleTheme={cycleTheme} 
+        />
+
+        {/* Auth button */}
+        <AuthButton
+          user={user}
+          loading={authLoading}
+          theme={theme}
+          onSignIn={signInWithGoogle}
+          onSignOut={signOut}
+        />
+      </header>
+
+      {/* Tab navigation */}
+      <nav className="flex justify-center py-4">
+        <div 
+          className="flex rounded-2xl p-1.5 gap-1"
+          style={{ background: theme.colors.surface }}
+        >
+          {([
+            { id: 'stopwatch' as Tab, label: 'Stopwatch', icon: '⏱️' },
+            { id: 'history' as Tab, label: 'History', icon: '📊' },
+          ]).map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium text-sm
+                         transition-all duration-300 hover:scale-105"
+              style={{
+                background: activeTab === tab.id ? theme.colors.primary : 'transparent',
+                color: activeTab === tab.id ? theme.colors.background : theme.colors.textMuted,
+                boxShadow: activeTab === tab.id ? theme.colors.primaryGlow : 'none',
+              }}
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+              <span>{tab.icon}</span>
+              <span>{tab.label}</span>
+            </button>
+          ))}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+      </nav>
+
+      {/* Main content */}
+      <div className="flex-1 flex flex-col">
+        {activeTab === 'stopwatch' ? (
+          <div className="animate-fade-in">
+            <Stopwatch 
+              theme={theme} 
+              onSaveSession={handleSaveSession}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+          </div>
+        ) : (
+          <div className="animate-fade-in">
+            <History 
+              theme={theme} 
+              userId={user?.uid ?? null}
+              refreshTrigger={historyRefresh}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Footer */}
+      <footer 
+        className="text-center py-4 text-xs"
+        style={{ color: theme.colors.textMuted }}
+      >
+        <p>Press 1/2 to switch tabs • T to change theme</p>
+      </footer>
+    </main>
   );
 }
