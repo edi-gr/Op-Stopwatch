@@ -29,9 +29,9 @@ export default function AuthButton({ user, loading, theme, onSignIn, onSignOut }
           <img
             src={user.photoURL}
             alt={user.displayName || 'User'}
-            className="w-8 h-8 rounded-full ring-2 transition-all duration-300 hover:scale-110"
+            className="w-8 h-8 rounded-full transition-all duration-300 hover:scale-110"
             style={{ 
-              ringColor: theme.colors.primary,
+              boxShadow: `0 0 0 2px ${theme.colors.primary}`,
             }}
           />
         )}
